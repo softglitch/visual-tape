@@ -105,6 +105,26 @@
             transition: background 0.3s, box-shadow 0.3s;
         }
         
+        .toggle-btn {
+            background: var(--bg-color);
+            border: 2px solid var(--input-border);
+            color: var(--text-color);
+            padding: 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            transition: all 0.2s;
+            margin-right: 10px;
+        }
+        .toggle-btn:hover {
+            border-color: #3498db;
+            color: #3498db;
+        }
+
         .input-group {
             display: flex;
             flex-direction: column;
@@ -191,13 +211,13 @@
             will-change: transform;
         }
 
-        #cm-tape {
+        #metric-tape {
             top: 0;
             background: linear-gradient(to bottom, var(--tape-gradient-top-start), var(--tape-gradient-top-end));
             border-bottom: 1px solid var(--tape-border);
         }
 
-        #inch-tape {
+        #imperial-tape {
             bottom: 0;
             background: linear-gradient(to top, var(--tape-gradient-top-start), var(--tape-gradient-top-end));
         }
@@ -215,16 +235,16 @@
         }
 
         /* CM Ticks */
-        #cm-tape .tick { bottom: 0; }
-        #cm-tape .major { height: 40px; }
-        #cm-tape .minor { height: 25px; }
-        #cm-tape .sub { height: 12px; background: var(--tick-sub); }
+        #metric-tape .tick { bottom: 0; }
+        #metric-tape .major { height: 40px; }
+        #metric-tape .minor { height: 25px; }
+        #metric-tape .sub { height: 12px; background: var(--tick-sub); }
 
         /* Inch Ticks */
-        #inch-tape .tick { top: 0; }
-        #inch-tape .major { height: 40px; }
-        #inch-tape .minor { height: 25px; } /* 1/2 */
-        #inch-tape .sub { height: 12px; background: var(--tick-sub); } /* others */
+        #imperial-tape .tick { top: 0; }
+        #imperial-tape .major { height: 40px; }
+        #imperial-tape .minor { height: 25px; } /* 1/2 */
+        #imperial-tape .sub { height: 12px; background: var(--tick-sub); } /* others */
 
         .tick-label {
             position: absolute;
@@ -235,10 +255,10 @@
             pointer-events: none;
         }
 
-        #cm-tape .tick-label { top: 20px; }
-        #inch-tape .tick-label { bottom: 20px; }
+        #metric-tape .tick-label { top: 20px; }
+        #imperial-tape .tick-label { bottom: 20px; }
         
-        #cm-bg-label, #in-bg-label {
+        #metric-bg-label, #imperial-bg-label {
             position: absolute;
             left: 20px;
             font-size: 80px;
@@ -248,8 +268,8 @@
             z-index: 5;
             user-select: none;
         }
-        #cm-bg-label { top: -10px; }
-        #in-bg-label { bottom: -10px; }
+        #metric-bg-label { top: -10px; }
+        #imperial-bg-label { bottom: -10px; }
         
         /* Highlight regions */
         .range-highlight {
@@ -276,86 +296,157 @@
     </button>
 
     <div id="controls">
+        <button id="mode-toggle" class="toggle-btn" aria-label="Toggle Measurement Mode">
+            <svg class="ruler-icon" viewBox="0 0 24 24" width="24" height="24" style="display: none;">
+                <path fill="currentColor" d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 10H3V8h2v4h2V8h2v4h2V8h2v4h2V8h2v8z"/>
+            </svg>
+            <svg class="weight-icon" viewBox="0 0 24 24" width="24" height="24">
+               <path fill="currentColor" d="M10,2 h4 a1,1 0 0,1 1,1 v3 h-6 v-3 a1,1 0 0,1 1,-1 z" />
+               <path fill="currentColor" d="M6,7 h12 a2,2 0 0,1 2,2 v11 a2,2 0 0,1 -2,2 h-12 a2,2 0 0,1 -2,-2 v-11 a2,2 0 0,1 2,-2 z" />
+               <text x="12" y="17" font-family="Arial, sans-serif" font-weight="bold" font-size="9" text-anchor="middle" fill="var(--bg-color)">kg</text>
+            </svg>
+        </button>
         <div class="input-group">
-            <label for="cm-input">Centimeters</label>
-            <input type="number" id="cm-input" step="0.1" placeholder="0">
+            <label id="metric-label" for="metric-input">Centimeters</label>
+            <input type="number" id="metric-input" step="0.1" placeholder="0">
         </div>
         <div style="color: #ccc; font-size: 24px;">⇄</div>
         <div class="input-group">
-             <label for="in-input">Inches</label>
-            <input type="number" id="in-input" step="0.1" placeholder="0">
+             <label id="imperial-label" for="imperial-input">Inches</label>
+            <input type="number" id="imperial-input" step="0.1" placeholder="0">
         </div>
     </div>
 
     <div id="tape-viewport">
-        <div id="cm-bg-label">CM</div>
-        <div id="in-bg-label">IN</div>
+        <div id="metric-bg-label">CM</div>
+        <div id="imperial-bg-label">IN</div>
         <div id="cursor-line"></div>
         <div id="cursor-indicator"></div>
         
         <!-- Moving Layers -->
-        <div id="cm-tape" class="tape-layer"></div>
-        <div id="inch-tape" class="tape-layer"></div>
+        <div id="metric-tape" class="tape-layer"></div>
+        <div id="imperial-tape" class="tape-layer"></div>
     </div>
 
     <script>
-        const PX_PER_CM = 38; // 38px per cm ~ 96dpi true size
-        const PX_PER_INCH = PX_PER_CM * 2.54;
-        const MAX_CM = 2540; // 1000 inches
+        // Constants
+        const LEN_PX_PER_METRIC = 38; 
+        const LEN_RATIO = 2.54; 
+        const LEN_MAX = 2540;
         
-        const cmTape = document.getElementById('cm-tape');
-        const inchTape = document.getElementById('inch-tape');
+        const WGT_PX_PER_METRIC = 120; // Zoom in for weight
+        const WGT_RATIO = 2.20462;
+        const WGT_MAX = 500;
+
+        let mode = 'length';
+        let pxPerMetric = LEN_PX_PER_METRIC;
+        let pxPerImperial = LEN_PX_PER_METRIC * LEN_RATIO;
+        let maxMetric = LEN_MAX;
+        let currentMetric = 80;
+        
+        const metricTape = document.getElementById('metric-tape');
+        const imperialTape = document.getElementById('imperial-tape');
         const viewport = document.getElementById('tape-viewport');
-        const cmInput = document.getElementById('cm-input');
-        const inInput = document.getElementById('in-input');
+        const metricInput = document.getElementById('metric-input');
+        const imperialInput = document.getElementById('imperial-input');
+        const metricLabel = document.getElementById('metric-label');
+        const imperialLabel = document.getElementById('imperial-label');
+        const metricBgLabel = document.getElementById('metric-bg-label');
+        const imperialBgLabel = document.getElementById('imperial-bg-label');
+        const modeToggle = document.getElementById('mode-toggle');
+        const rulerIcon = modeToggle.querySelector('.ruler-icon');
+        const weightIcon = modeToggle.querySelector('.weight-icon');
         
-        // CSS Gradient Generation for Ticks (Performance Optimization)
-        // Instead of creating thousands of DOM nodes, we use repeating background gradients
-        
-        function setTapeBackgrounds() {
-            // CM Tape
-            // Major (1cm), Minor (0.5cm), Sub (1mm)
-            // 1mm = 3.8px
-            cmTape.style.backgroundImage = `
+        function setMode(newMode) {
+            mode = newMode;
+            if (mode === 'length') {
+                pxPerMetric = LEN_PX_PER_METRIC;
+                pxPerImperial = pxPerMetric * LEN_RATIO;
+                maxMetric = LEN_MAX;
+                metricLabel.innerText = 'Centimeters';
+                imperialLabel.innerText = 'Inches';
+                metricBgLabel.innerText = 'CM';
+                imperialBgLabel.innerText = 'IN';
+                rulerIcon.style.display = 'none';
+                weightIcon.style.display = 'block';
+                modeToggle.setAttribute('aria-label', 'Switch to Weight');
+            } else {
+                pxPerMetric = WGT_PX_PER_METRIC;
+                pxPerImperial = pxPerMetric / WGT_RATIO;
+                maxMetric = WGT_MAX;
+                metricLabel.innerText = 'Kilograms';
+                imperialLabel.innerText = 'Pounds';
+                metricBgLabel.innerText = 'KG';
+                imperialBgLabel.innerText = 'LB';
+                rulerIcon.style.display = 'block';
+                weightIcon.style.display = 'none';
+                modeToggle.setAttribute('aria-label', 'Switch to Length');
+            }
+            
+            initTape();
+            updateView();
+        }
+
+        function initTape() {
+            const subMetricPx = pxPerMetric / 10;
+            
+            metricTape.style.backgroundImage = `
                 linear-gradient(90deg, var(--tick-major) 2px, transparent 2px),
                 linear-gradient(90deg, var(--tick-color) 1px, transparent 1px),
-                repeating-linear-gradient(90deg, var(--tick-sub) 0, var(--tick-sub) 1px, transparent 1px, transparent 3.8px)
+                repeating-linear-gradient(90deg, var(--tick-sub) 0, var(--tick-sub) 1px, transparent 1px, transparent ${subMetricPx}px)
             `;
-            cmTape.style.backgroundSize = `
-                38px 40px,
-                38px 25px,
-                38px 12px
+            metricTape.style.backgroundSize = `
+                ${pxPerMetric}px 40px,
+                ${pxPerMetric}px 25px,
+                ${pxPerMetric}px 12px
             `;
-            cmTape.style.backgroundPosition = `
+            metricTape.style.backgroundPosition = `
                 0 bottom,
-                19px bottom,
+                ${pxPerMetric/2}px bottom,
                 0 bottom
             `;
-            cmTape.style.backgroundRepeat = 'repeat-x';
+            metricTape.style.backgroundRepeat = 'repeat-x';
 
-            // Inch Tape
-            // Major (1in), Minor (1/2in), Sub (1/8in)
-            // 1in = 96.52px
-            // 1/8in = 12.065px
-            inchTape.style.backgroundImage = `
+            let subImperialCount = mode === 'length' ? 8 : 4;
+            let subImperialPx = pxPerImperial / subImperialCount;
+            
+            imperialTape.style.backgroundImage = `
                 linear-gradient(90deg, var(--tick-major) 2px, transparent 2px),
                 linear-gradient(90deg, var(--tick-color) 1px, transparent 1px),
-                repeating-linear-gradient(90deg, var(--tick-sub) 0, var(--tick-sub) 1px, transparent 1px, transparent 12.065px)
+                repeating-linear-gradient(90deg, var(--tick-sub) 0, var(--tick-sub) 1px, transparent 1px, transparent ${subImperialPx}px)
             `;
-            inchTape.style.backgroundSize = `
-                96.52px 40px,
-                96.52px 25px,
-                96.52px 12px
+            imperialTape.style.backgroundSize = `
+                ${pxPerImperial}px 40px,
+                ${pxPerImperial}px 25px,
+                ${pxPerImperial}px 12px
             `;
-            inchTape.style.backgroundPosition = `
+            imperialTape.style.backgroundPosition = `
                 0 top,
-                48.26px top,
+                ${pxPerImperial/2}px top,
                 0 top
             `;
-            inchTape.style.backgroundRepeat = 'repeat-x';
+            imperialTape.style.backgroundRepeat = 'repeat-x';
+
+            metricTape.innerHTML = '';
+            imperialTape.innerHTML = '';
+
+            const fragmentCm = document.createDocumentFragment();
+            for (let i = 0; i <= maxMetric; i++) {
+                const pos = i * pxPerMetric;
+                createLabel(fragmentCm, pos, i);
+            }
+            metricTape.appendChild(fragmentCm);
+            metricTape.style.width = (maxMetric * pxPerMetric + 100) + 'px';
+
+            const maxImperial = (maxMetric * pxPerMetric) / pxPerImperial;
+            const fragmentIn = document.createDocumentFragment();
+            for (let i = 0; i <= Math.ceil(maxImperial); i++) {
+                const pos = i * pxPerImperial;
+                createLabel(fragmentIn, pos, i);
+            }
+            imperialTape.appendChild(fragmentIn);
+            imperialTape.style.width = (maxImperial * pxPerImperial + 100) + 'px';
         }
-        
-        setTapeBackgrounds();
 
         function createLabel(parent, left, text) {
             const label = document.createElement('div');
@@ -365,75 +456,42 @@
             parent.appendChild(label);
         }
 
-        // Generate CM Labels
-        // We only render labels, ticks are CSS now
-        // Optimization: Render labels every 1cm is fine (2500 nodes), 
-        // but to be safer we could do every 5 or 10, but user wants detail.
-        // 3500 nodes total is acceptable for modern engines.
-        const fragmentCm = document.createDocumentFragment();
-        for (let i = 0; i <= MAX_CM; i++) {
-            const pos = i * PX_PER_CM;
-            createLabel(fragmentCm, pos, i);
-        }
-        cmTape.appendChild(fragmentCm);
-        // Set width explicitly to ensure scrolling works
-        cmTape.style.width = (MAX_CM * PX_PER_CM + 100) + 'px';
-
-        // Generate Inch Labels
-        const MAX_INCH = MAX_CM / 2.54;
-        const fragmentIn = document.createDocumentFragment();
-        for (let i = 0; i <= Math.ceil(MAX_INCH); i++) {
-            const pos = i * PX_PER_INCH;
-            createLabel(fragmentIn, pos, i);
-        }
-        inchTape.appendChild(fragmentIn);
-        inchTape.style.width = (MAX_INCH * PX_PER_INCH + 100) + 'px';
-
-
-        // State
-        let currentCm = 0;
         let isDragging = false;
         let startX = 0;
-        let startCm = 0;
+        let startMetric = 0;
         let animationFrame;
 
         function updateView() {
-            // Constrain
-            if (currentCm < 0) currentCm = 0;
-            if (currentCm > MAX_CM) currentCm = MAX_CM;
+            if (currentMetric < 0) currentMetric = 0;
+            if (currentMetric > maxMetric) currentMetric = maxMetric;
             
-            // Move tapes
-            // We shift the tape LEFT by the pixel equivalent of the current value
-            const offset = -currentCm * PX_PER_CM;
+            const offset = -currentMetric * pxPerMetric;
             
-            cmTape.style.transform = `translateX(${offset}px)`;
-            inchTape.style.transform = `translateX(${offset}px)`;
+            metricTape.style.transform = `translateX(${offset}px)`;
+            imperialTape.style.transform = `translateX(${offset}px)`;
             
-            // Update inputs if not focused
-            if (document.activeElement !== cmInput) {
-                // Round to 1 decimal place to avoid floating point noise, but keep precision
-                cmInput.value = (Math.round(currentCm * 10) / 10).toFixed(1).replace(/\.0$/, '');
+            if (document.activeElement !== metricInput) {
+                metricInput.value = (Math.round(currentMetric * 10) / 10).toFixed(1).replace(/\.0$/, '');
             }
-            if (document.activeElement !== inInput) {
-                const inches = currentCm / 2.54;
-                inInput.value = (Math.round(inches * 100) / 100).toFixed(2).replace(/\.00$/, '');
+            if (document.activeElement !== imperialInput) {
+                const impVal = (currentMetric * pxPerMetric) / pxPerImperial;
+                imperialInput.value = (Math.round(impVal * 100) / 100).toFixed(2).replace(/\.00$/, '');
             }
         }
 
-        // Drag Logic
         function handleStart(clientX) {
             isDragging = true;
             startX = clientX;
-            startCm = currentCm;
+            startMetric = currentMetric;
             viewport.style.cursor = 'grabbing';
-            document.body.style.userSelect = 'none'; // Prevent text selection outside
+            document.body.style.userSelect = 'none';
         }
 
         function handleMove(clientX) {
             if (!isDragging) return;
             const dx = clientX - startX;
-            const dCm = -dx / PX_PER_CM;
-            currentCm = startCm + dCm;
+            const dMetric = -dx / pxPerMetric;
+            currentMetric = startMetric + dMetric;
             
             if (animationFrame) cancelAnimationFrame(animationFrame);
             animationFrame = requestAnimationFrame(updateView);
@@ -445,57 +503,49 @@
             document.body.style.userSelect = '';
         }
 
-        // Mouse Events
         viewport.addEventListener('mousedown', (e) => handleStart(e.clientX));
         window.addEventListener('mouseup', handleEnd);
         window.addEventListener('mousemove', (e) => handleMove(e.clientX));
         
-        // Touch Events
         viewport.addEventListener('touchstart', (e) => handleStart(e.touches[0].clientX), {passive: false});
         window.addEventListener('touchend', handleEnd);
         window.addEventListener('touchmove', (e) => {
-            e.preventDefault(); // Prevent scrolling page while dragging tape
+            e.preventDefault(); 
             handleMove(e.touches[0].clientX);
         }, {passive: false});
 
-
-        // Inputs
-        cmInput.addEventListener('input', () => {
-            let val = parseFloat(cmInput.value);
+        metricInput.addEventListener('input', () => {
+            let val = parseFloat(metricInput.value);
             if (isNaN(val)) val = 0;
-            currentCm = val;
+            currentMetric = val;
             updateView();
         });
         
-        inInput.addEventListener('input', () => {
-            let val = parseFloat(inInput.value);
+        imperialInput.addEventListener('input', () => {
+            let val = parseFloat(imperialInput.value);
             if (isNaN(val)) val = 0;
-            currentCm = val * 2.54;
+            currentMetric = (val * pxPerImperial) / pxPerMetric;
             updateView();
         });
 
-        // Scroll Wheel Support
         viewport.addEventListener('wheel', (e) => {
             e.preventDefault();
-            
-            // Capture both vertical (mouse wheel) and horizontal (trackpad) scrolling
-            // Standardizing direction: scrolling "down" or "right" increases the value
             const delta = e.deltaX !== 0 ? e.deltaX : e.deltaY;
-            
-            // Sensitivity factor - pixels to cm
-            // Adjust divisor to control speed. 
             const sensitivity = 1; 
-            const dCm = delta / PX_PER_CM * sensitivity;
-            
-            currentCm += dCm;
+            const dMetric = delta / pxPerMetric * sensitivity;
+            currentMetric += dMetric;
             updateView();
         }, { passive: false });
         
-        // Initial set
-        currentCm = 80; // Start at reasonable default
+        modeToggle.addEventListener('click', () => {
+             setMode(mode === 'length' ? 'weight' : 'length');
+        });
+
+        // Initial
+        setMode('length');
+        currentMetric = 80;
         updateView();
 
-        // Theme Logic
         const themeToggle = document.getElementById('theme-toggle');
         const sunIcon = themeToggle.querySelector('.sun-icon');
         const moonIcon = themeToggle.querySelector('.moon-icon');
@@ -513,7 +563,6 @@
             }
         }
 
-        // Initialize Theme
         const savedTheme = localStorage.getItem('theme');
         const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         
@@ -529,7 +578,6 @@
             const current = document.documentElement.getAttribute('data-theme');
             setTheme(current === 'dark' ? 'light' : 'dark');
         });
-
     </script>
 </body>
 </html>
